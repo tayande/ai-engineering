@@ -716,3 +716,59 @@ print(bayes(0.3, 0.05, 0.001))      # "lottery"
 You should get about 0.0098 and 0.9554, matching both examples.
 ### What about many words?
 A real email has hundreds of words, not one. Spam filters combine the evidence from all of them. Doing that exactly is very hard, so the common shortcut is to assume the words are independent, which lets us simply multiply their likelihoods. That shortcut is called Naive Bayes, and it's Step 3.
+
+
+# Saturday. 28th November; 2026
+## Naive Bayes, classifying with many words
+### The problem
+In Step 2, one word ("lottery") gave us P(spam | word). A real email has many words. We want:
+`P(spam | word₁, word₂, …, wordₙ)`
+Bayes still applies, but we'd need P(all these words together | spam), and no dataset has enough examples of every possible combination of words.
+### The "naive" shortcut
+Naive Bayes assumes the words are independent of each other once you know the class. Then, by the independence rule from 1.06 Step 1, we can just multiply:
+`P(word₁, word₂ | spam) ≈ P(word₁ | spam) × P(word₂ | spam)`
+This is why it's called naive: words aren't really independent ("New" and "York" tend to appear together). But it works surprisingly well, because we only need to know which class scores higher, not the exact probability.
+### Skip the denominator
+The evidence P(words) is the same for every class, so it doesn't change which one is bigger. We just compare scores:
+`score(class) = P(class) × P(word₁ | class) × P(word₂ | class) × …`
+The highest score wins.
+### Getting the probabilities: count (MLE)
+We learn each P(word | class) by counting in training data:
+`P(word | class) = (times the word appears in that class) ÷ (total words in that class)`
+This is called maximum likelihood estimation (MLE): choose the probabilities that best match the data you saw.
+A tiny training set:
+Spam emails	| Normal emails
+"win money now"	| "meeting at noon"
+"win free prize"	| "free lunch at noon"
+"free money"	| "see you at the meeting"
+8 words in total	| 12 words in total
+Priors: 3 spam and 3 normal, so P(spam) = P(normal) = 0.5.
+New email: "free money". Is it spam?
+	P("free" | class)	| P("money" | class)	| Score = 0.5 × both
+Spam	| 2/8 = 0.25	| 2/8 = 0.25	| 0.03125
+Normal	| 1/12 = 0.083	| 0/12 = 0	| 0
+### The zero problem
+"money" never appeared in a normal email, so its probability is 0, and multiplying by 0 makes the whole normal score 0. The model is now 100% certain it's spam, just because of one missing word. If even one normal-looking word were unseen in spam, that class would be wiped out instead.
+One unseen word shouldn't destroy all the other evidence.
+### The fix: Laplace smoothing
+Add 1 to every count, so no probability can be 0:
+`P(word | class) = (count + 1) ÷ (total words in class + vocabulary size)`
+The vocabulary size (here 12 different words) is added to the bottom so the probabilities still add up to 1.
+| P("free" | class)	| P("money" | class)	| Score
+Spam	| (2+1)/(8+12) = 0.15	| (2+1)/(8+12) = 0.15	| 0.5 × 0.15 × 0.15 = 0.01125
+Normal	| (1+1)/(12+12) = 0.083	| (0+1)/(12+12) = 0.042	| 0.5 × 0.083 × 0.042 = 0.00174
+Spam still wins, but now as a sensible answer. If we turn the scores back into probabilities:
+`P(spam | "free money") = 0.01125 ÷ (0.01125 + 0.00174) ≈ 0.87, about 87%`
+### The underflow problem: use logs
+A real email with 300 words multiplies 300 small probabilities, which underflows to 0, exactly the problem from 1.06 Step 6. So real Naive Bayes adds logs instead:
+`log score(class) = log P(class) + log P(word₁ | class) + log P(word₂ | class) + …`
+For "free money": log score(spam) ≈ −4.49 and log score(normal) ≈ −6.36. The higher (less negative) one, spam, still wins. Same answer, no underflow.
+### The full recipe
+- Train: count words in each class, and the number of emails per class (for the priors).
+- Smooth: add 1 to every count.
+- Score: for a new email, add up log P(class) and log P(word | class) for each word.
+- Predict: pick the class with the highest score.
+### Why this matters to AI
+- Naive Bayes is fast, simple and works with little data, so it's still a popular first model for text: spam filters, sentiment, sorting support tickets.
+- It's a good baseline: a new, complex model should beat it, or it isn't worth the extra cost.
+- The two fixes you saw, smoothing (never assign zero probability) and log space (avoid underflow), show up across AI, including in language models.
