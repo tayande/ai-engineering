@@ -772,3 +772,52 @@ For "free money": log score(spam) ≈ −4.49 and log score(normal) ≈ −6.36.
 - Naive Bayes is fast, simple and works with little data, so it's still a popular first model for text: spam filters, sentiment, sorting support tickets.
 - It's a good baseline: a new, complex model should beat it, or it isn't worth the extra cost.
 - The two fixes you saw, smoothing (never assign zero probability) and log space (avoid underflow), show up across AI, including in language models.
+
+
+# Sunday. 29th November; 2026
+## Sequential Bayesian updating
+### The key idea
+Bayes isn't a one-time calculation. Each time you see new evidence: `Today's posterior becomes tomorrow's prior.`
+You start with a belief, update it with evidence, then use the updated belief as the starting point for the next piece of evidence. This is how learning from data works: step by step.
+### Example: testing again
+Back to the rare disease (1 in 10,000, test 99% accurate). After one positive test, the chance of being sick was only 0.98%. What if the person takes the test again and it's positive a second time?
+Use 0.0098 as the new prior and apply Bayes again with the bayes function from Step 2:
+```python
+p = 0.0001                     # starting prior
+for test in range(4):
+    p = bayes(p, 0.99, 0.01)   # posterior...
+    print(test + 1, p)         # ...becomes the next prior
+```
+Positive tests in a row	| P(sick)
+0 (before testing)	| 0.01%
+1	| 0.98%
+2	| 49.5%
+3	| 99.0%
+4	| 99.99%
+One positive result barely moved the belief, but evidence piles up. Each positive result makes "sick" about 99× more likely relative to "healthy," so a few in a row quickly overwhelm even a very small prior. This is the reasoning behind confirmation tests. (It assumes each test's errors are independent, which real repeated tests may not fully satisfy.)
+### Learning a probability itself
+Often the unknown isn't yes/no but a rate: what fraction of visitors click a button? What's a coin's chance of heads? Bayes can learn the rate too.
+For this we use the Beta distribution: a distribution over a probability, so its values run from 0 to 1. It has two numbers, written Beta(a, b). A simple way to read them:
+- a = successes seen + 1
+- b = failures seen + 1
+Beta	| Meaning	| Average belief a ÷ (a + b)
+Beta(1, 1)	| No data yet: every rate equally likely	| 0.5
+Beta(8, 4)	| After 7 heads and 3 tails	| 8 ÷ 12 ≈ 0.67
+Beta(71, 31)	| After 70 heads and 30 tails	| 71 ÷ 102 ≈ 0.70
+The update rule is just adding counts:
+`prior Beta(a, b)  +  s successes and f failures  →  posterior Beta(a + s, b + f)`
+As you see more data, the Beta distribution gets narrower: you become more certain about the rate. Beta(71, 31) and Beta(8, 4) have similar averages, but the first is backed by ten times more data, so it's much more confident.
+This neat "just add the counts" shortcut works because Beta and yes/no data fit together mathematically. That pairing is called a conjugate prior.
+### A/B testing example (from the course's objectives)
+A website tests two button designs on 100 visitors each:
+Design	| Sign-ups	| No sign-up	| Posterior (starting from Beta(1, 1))	| Average rate
+A	| 12	| 88	| Beta(13, 89)	| 12.7%
+B	| 20	| 80	| Beta(21, 81)	| 20.6%
+B looks better, but is it really, or just luck with 100 visitors? Since each design now has a full distribution of possible rates, we can draw many random rates from both and count how often B beats A. I did that 100,000 times:
+`P(B is better than A) ≈ 94%`
+That's an answer a business can act on directly ("94% chance B is better"), which is one reason Bayesian A/B testing is popular. You'd also keep collecting data if 94% isn't confident enough.
+### Why this matters to AI.
+- Online learning: models that update as new data arrives, without retraining from scratch, use exactly this "posterior becomes prior" idea.
+- A/B testing of features, prompts and models is a daily task in AI products.
+- Uncertainty: Bayesian updating gives a distribution, not just a single number, so you know how confident to be. That matters in medical and safety-critical systems.
+- Reinforcement learning uses Beta posteriors in a method called Thompson sampling to decide which option to try next.
