@@ -821,3 +821,50 @@ That's an answer a business can act on directly ("94% chance B is better"), whic
 - A/B testing of features, prompts and models is a daily task in AI products.
 - Uncertainty: Bayesian updating gives a distribution, not just a single number, so you know how confident to be. That matters in medical and safety-critical systems.
 - Reinforcement learning uses Beta posteriors in a method called Thompson sampling to decide which option to try next.
+
+# Monday. 30th November; 2026
+## MLE vs MAP
+Both are ways to learn a value from data, such as a coin's chance of heads, or a model's weights. They differ in one thing: whether you include a prior.
+### MLE: trust only the data
+Maximum likelihood estimation (MLE) picks the value that makes the observed data most likely. You used it in Step 3 when you counted words:
+`P(heads) = heads seen ÷ total flips`
+The problem with small data: you flip a coin 3 times and get 3 heads.
+`MLE:  P(heads) = 3 ÷ 3 = 1.0`
+MLE concludes the coin always lands heads. That's clearly overconfident: 3 flips isn't enough to rule out tails forever. It's the same kind of mistake as the zero problem in Step 3 ("money" never seen in normal emails → probability 0).
+### MAP: data plus a prior
+Maximum a posteriori (MAP) uses Bayes. It picks the value with the highest posterior probability, which combines the data with a prior belief:
+`posterior ∝ likelihood × prior`
+(∝ means "proportional to". We drop the evidence term, since it doesn't change which value is highest.)
+Same coin, with a prior. Most coins are roughly fair, so start with Beta(2, 2): a gentle prior that's like having already seen 1 head and 1 tail. After 3 heads, it becomes Beta(5, 2) (Step 4's "add the counts").
+MAP takes the peak of that distribution:
+`MAP = (a − 1) ÷ (a + b − 2) = 4 ÷ 5 = 0.8`
+Method	| After 3 heads	| After 300 heads and 300 tails
+MLE	| 1.0 (overconfident)	| 0.5
+MAP with Beta(2, 2)	| 0.8 (more sensible)	| about 0.5
+Two important patterns:
+- With little data, the prior matters a lot. It stops extreme conclusions.
+- With lots of data, MLE and MAP agree. The data overwhelms the prior.
+(Step 4 used the posterior's average; MAP uses its peak. They're close, and both are reasonable summaries.)
+Look back at Step 3: Laplace smoothing (add 1 to every count) is actually MAP in disguise. Adding 1 is like starting with a prior that has already seen each word once.
+### The link to regularisation
+When training a model, there's a common problem called overfitting: the model fits the training data too closely, including its noise, and does badly on new data. Overfitted models often have very large weights.
+Regularisation is the usual fix: add a penalty to the loss so large weights are discouraged:
+`loss = error on the data + λ × (size of the weights)`
+Here's the connection. If you do MAP with a prior that says "weights are probably small", and take logs (Step 6 of 1.06), the prior turns into exactly that penalty term:
+Prior on the weights	| Penalty it becomes	| Name in machine learning
+None (plain MLE)	| No penalty	| Unregularised training
+Normal (bell curve centred at 0)	| Sum of squared weights	| L2 regularisation (ridge, weight decay)
+Laplace (sharp peak at 0)	| Sum of absolute weights	| L1 regularisation (lasso)
+So whenever you add regularisation in training, you're secretly making a Bayesian statement: "before seeing data, I believe the weights should be small."
+You'll see L1 and L2 again in Faith's 1.14 topics (L1/L2 norms) and properly in Phase 2 when you train regression models.
+### Two schools of thought (briefly)
+	| Frequentist	| Bayesian
+Parameters are…	| fixed, unknown values	| uncertain, with a distribution
+Typical answer	| one best value	| a range of values with probabilities
+Small data	| can overfit	| the prior acts as a safety net
+Speed	| usually faster	| often slower (needs sampling)
+Most everyday AI training is closer to the frequentist style (one best set of weights). Bayesian methods are preferred when you need to know how uncertain a prediction is, such as in medical decisions, or when data is scarce.
+### Why this matters to AI
+- Every regularised model (weight decay in neural networks, ridge and lasso regression) is using a prior.
+- Smoothing in language models and Naive Bayes is MAP.
+- Small data problems (rare diseases, new users, few examples) are where priors help most.
