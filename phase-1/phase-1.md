@@ -868,3 +868,89 @@ Most everyday AI training is closer to the frequentist style (one best set of we
 - Every regularised model (weight decay in neural networks, ridge and lasso regression) is using a prior.
 - Smoothing in language models and Naive Bayes is MAP.
 - Small data problems (rare diseases, new users, few examples) are where priors help most.
+
+# Tuesday, 1st December; 2026
+## A Naive Bayes spam filter from scratch
+### One new tool: dictionaries for counting
+To count words, we need to store "word → count" pairs. A Python dictionary does exactly that:
+```python
+counts = {}                                 # empty dictionary
+counts["free"] = counts.get("free", 0) + 1  # add 1 to "free"
+```
+counts.get(word, 0) means "give me this word's count, or 0 if it isn't there yet." That avoids an error the first time a word appears.
+### The functions
+```python
+import math
+
+def count_words(docs):
+    counts = {}
+    total = 0
+    for doc in docs:
+        for word in doc.lower().split():
+            counts[word] = counts.get(word, 0) + 1
+            total += 1
+    return counts, total
+
+
+def word_prob(word, counts, total, vocab_size, smoothing=1.0):
+    return (counts.get(word, 0) + smoothing) / (total + smoothing * vocab_size)
+
+
+def class_score(message, prior, counts, total, vocab, smoothing=1.0):
+    score = math.log(prior)
+    for word in message.lower().split():
+        if word in vocab:
+            score += math.log(word_prob(word, counts, total, len(vocab), smoothing))
+    return score
+
+
+def predict(message, spam_docs, ham_docs, smoothing=1.0):
+    spam_counts, spam_total = count_words(spam_docs)
+    ham_counts, ham_total = count_words(ham_docs)
+    vocab = set(spam_counts) | set(ham_counts)
+
+    n = len(spam_docs) + len(ham_docs)
+    s = class_score(message, len(spam_docs) / n, spam_counts, spam_total, vocab, smoothing)
+    h = class_score(message, len(ham_docs) / n, ham_counts, ham_total, vocab, smoothing)
+
+    if s > h:
+        return "spam"
+    return "ham"
+```
+How each piece maps to Step 3's recipe:
+
+Function	| Recipe step
+count_words	| Train: count each word and the total words in one class
+word_prob	| Smooth: (count + 1) ÷ (total + vocabulary size)
+class_score	| Score: log prior + the log probability of each word, added (not multiplied)
+predict	| Predict: compare the spam and ham scores, highest wins
+Some details:
+- doc.lower().split() turns "Win FREE money" into ["win", "free", "money"].
+- set(spam_counts) | set(ham_counts) builds the vocabulary: every distinct word in either class. A set holds each item once, and | combines two sets.
+- if word in vocab: skips words never seen in training, since they give no evidence either way.
+- smoothing=1.0 is a default value: if you don't pass it, it's 1 (Laplace smoothing).
+### Train and test it (the course's data)
+```python
+spam_docs = ["win free money now", "free lottery ticket winner",
+             "claim your prize today free", "urgent offer free cash",
+             "congratulations you won free"]
+ham_docs = ["meeting tomorrow at noon", "project update attached",
+            "can we schedule a call", "quarterly report review",
+            "lunch on thursday sounds good", "team standup notes attached",
+            "please review the pull request"]
+
+tests = ["free money waiting for you", "meeting rescheduled to friday",
+         "you won a free prize", "please review the attached report"]
+
+for t in tests:
+    print(t, "->", predict(t, spam_docs, ham_docs))
+```
+What I got:
+```python
+free money waiting for you -> spam
+meeting rescheduled to friday -> ham
+you won a free prize -> spam
+please review the attached report -> ham
+```
+All four are correct, from just 12 training emails.
+
