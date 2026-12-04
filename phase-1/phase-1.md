@@ -954,3 +954,69 @@ please review the attached report -> ham
 ```
 All four are correct, from just 12 training emails.
 
+# Friday. 4th November; 2026
+## Gradient descent
+### What optimisation means in AI
+A model has weights (its adjustable numbers) and a loss (one number saying how wrong it is). Training means:
+`find the weights w that make the loss L(w) as small as possible`
+Picture the loss as a landscape of hills and valleys, where your position is the current weights and your height is the loss. Training is walking downhill to the lowest point.
+### The derivative: which way is downhill?
+The derivative f′(x) is the slope of the function at a point:
+
+- positive slope → the function goes up as x increases, so downhill is to the left
+- negative slope → downhill is to the right
+- zero slope → you're at a flat spot, maybe the bottom
+Example: f(x) = x², a simple valley with its bottom at x = 0. Its derivative is f′(x) = 2x.
+x	| Slope 2x	| Which way is downhill?
+5	| +10	| left (decrease x)
+−3	| −6	| right (increase x)
+0	| 0	| you're at the bottom
+
+The rule: to go downhill, move opposite to the slope.
+Physics link: this is exactly how force relates to potential energy: F = −dU/dx. A ball on a slope is pushed in the direction opposite to the slope, towards lower energy. Gradient descent is that ball, rolling to the bottom of the loss valley.
+### The gradient: slopes for many weights
+Real models have millions of weights. The gradient is just a list of slopes, one per weight, each saying how the loss changes if you nudge that weight alone. (Each one is a partial derivative, written ∂L/∂w.)
+`gradient = [∂L/∂w₁, ∂L/∂w₂, ∂L/∂w₃, …]`
+Like any vector (Lesson 1.01), it points in a direction: the direction of steepest uphill. So minus the gradient points steepest downhill.
+### Gradient descent: the whole algorithm
+`w = w − learning_rate × gradient`
+Repeat until the loss stops going down. That's it: one line.
+The learning rate (lr) sets how big each step is.
+
+Worked example: minimise f(x) = x², starting at x = 5, with lr = 0.1.
+Step	| x	| Slope 2x	| New x = x − 0.1 × slope
+0	| 5.0	| 10.0	| 5 − 1.0 = 4.0
+1	| 4.0	| 8.0	| 4 − 0.8 = 3.2
+2	| 3.2	| 6.4	| 3.2 − 0.64 = 2.56
+3	| 2.56	| 5.12	| 2.048
+
+Each step multiplies x by 0.8, so x steadily approaches 0, the bottom.
+Notice the steps get smaller on their own as you approach the bottom, because the slope shrinks.
+### The learning rate is the most important setting
+Same function, same start (x = 5), different learning rates:
+
+lr	| What happens	| First few x values
+0.01 (too small)	| Crawls very slowly	| 5 → 4.9 → 4.80 → 4.71 …
+0.1 (good)	| Steady progress	| 5 → 4 → 3.2 → 2.56 …
+1.0 (too big)	| Bounces forever	| 5 → −5 → 5 → −5 …
+1.1 (far too big)	| Overshoots and explodes	| 5 → −6 → 7.2 → −8.64 …
+
+When the learning rate is too large, each step jumps past the bottom to the other side of the valley, landing higher than before. That's one common reason a training loss suddenly shoots up or becomes nan.
+There's no formula for the perfect learning rate. It's found by experiment. Common starting points are 0.001 (for Adam, Step 4) and 0.01.
+### Trying it in code
+```python
+def gradient_descent(start, lr, steps):
+    x = start
+    for i in range(steps):
+        slope = 2 * x            # derivative of x²
+        x = x - lr * slope
+        print(i + 1, x)
+    return x
+
+gradient_descent(5, 0.1, 5)
+```
+### Why this matters to AI
+- Every neural network is trained this way, or with an improved version of it (Steps 3 and 4).
+- The gradient for millions of weights is computed with the chain rule (Lesson 1.05). That's what backpropagation does.
+- Choosing the learning rate is one of the first things you tune when training any model.
+
