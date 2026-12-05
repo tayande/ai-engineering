@@ -1020,3 +1020,55 @@ gradient_descent(5, 0.1, 5)
 - The gradient for millions of weights is computed with the chain rule (Lesson 1.05). That's what backpropagation does.
 - Choosing the learning rate is one of the first things you tune when training any model.
 
+
+# Saturday. 5th November; 2026
+## How much data per step?
+### The loss is an average over the data
+In Step 1, the loss was a simple formula, x². In real training, the loss is the average error over every example in the dataset:
+`loss = (error on example 1 + error on example 2 + … + error on example N) ÷ N`
+So the gradient is also an average: the average of the gradients from each example.
+
+That raises a practical question. If the dataset has 1 million images, do we really need to process all 1 million just to take one step downhill? There are three answers
+
+### A tiny example
+We want one number w that's as close as possible to the data points [2, 4, 6, 8]. For each point y, the error is (w − y)², so its slope is 2(w − y). The best answer is the average, w = 5.
+Start at w = 0 with lr = 0.1.
+### The three ways 
+Batch gradient descent: use all the data for each step.
+`average slope = 2 × (0 − 5) = −10
+new w = 0 − 0.1 × (−10) = 1.0`
+The direction is exact, but each step needs the whole dataset. For a million images, that's very slow.
+
+Stochastic gradient descent (SGD): use one random example per step.
+Random example	| Slope 2(w − y)	| New w
+y = 2	| 2 × (0 − 2) = −4	| 0.4
+y = 8	| 2 × (0 − 8) = −16	| 1.6
+Each step is very cheap, but the direction depends on which example you happened to pick, so it's noisy. The path zigzags, though on average it still heads to w = 5. ("Stochastic" just means random.)
+
+Mini-batch gradient descent: use a small random group per step.
+Random batch of 2	| Average slope	New w
+{2, 8}	| 2 × (0 − 5) = −10	| 1.0
+{2, 4}	| 2 × (0 − 3) = −6	| 0.6
+Less noisy than SGD, much cheaper than full batch. This is what everyone actually uses, with batches of typically 32 to 256 examples.
+
+### Side by side 
+Method	| Examples per step	| Direction	| Cost per step	| Noise
+Batch	| All N	| Exact | High	| None
+SGD	| 1	| Very rough	| Very low	| High
+Mini-batch	| 32–256	| Good estimate	| Moderate	| Moderate
+(In practice, people often say "SGD" when they really mean mini-batch.)
+
+Two terms you'll see everywhere:
+- Iteration (step): one weight update, using one batch
+- Epoch: one full pass through the whole dataset. With 10,000 examples and batches of 100, one epoch is 100 iterations.
+
+### Why bigger batches are less noisy
+This is the Central Limit Theorem from 1.06 Step 5 again. A batch gradient is an average of many example gradients, and averaging n values shrinks the spread by √n. So a batch of 100 has about 10× less noise than a single example, at 100× the cost per step. That trade-off is why medium-sized batches win.
+
+### The noise is actually useful
+The randomness in SGD and mini-batches isn't just a cost. Real loss landscapes have small dips (local minima) and flat areas (saddle points) where exact gradient descent can get stuck. A bit of noise shakes the weights enough to escape them. More on this in Step 6.
+
+### Why this matters to AI
+- Batch size is one of the main settings you choose when training, often limited by GPU memory (Lesson 00.03).
+- Training logs report epochs and iterations, so you'll see these terms constantly.
+- Batch size and learning rate interact: noisier, smaller batches usually need a smaller learning rate.
